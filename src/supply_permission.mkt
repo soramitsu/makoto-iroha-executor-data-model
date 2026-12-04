@@ -1,0 +1,146 @@
+use payload::Layout;
+
+fn prefix(data: &[u8], at: usize, end: usize, lit: &[u8]) -> bool {
+    if at > end || end > data.len() || lit.len() > end - at {
+        return false;
+    }
+    let mut j: usize = 0;
+    while j < lit.len()
+        decreases lit.len() - j
+    {
+        if data[at + j] != lit[j] {
+            return false;
+        }
+        j += 1;
+    }
+    true
+}
+fn equal(data: &[u8], s: Span, lit: &[u8]) -> bool {
+    s.start <= s.end && s.end - s.start == lit.len() && prefix(&data, s.start, s.end, &lit)
+}
+fn string_at(data: &[u8], s: Span) -> Option<Span> {
+    let decoded = payload::read_string(&data, s.start, s.end, Layout::Compact);
+    match decoded {
+        Some(v) => if v.end == s.end { Some(v) } else { None },
+        None => None,
+    }
+}
+fn delimiter(data: &[u8], start: usize, end: usize, byte: u8) -> usize {
+    let mut i = start;
+    while i < end
+        decreases end - i
+    {
+        if data[i] == byte {
+            return i;
+        }
+        i += 1;
+    }
+    end
+}
+fn account(data: &[u8], start: usize, end: usize, target: Target) -> bool {
+    if target.chain > 65535 || start >= end || end - start > 255 {
+        return false;
+    }
+    i105_account::ed25519_key(&data, start, end, target.chain as u16) == Some(target.holder)
+}
+fn asset(data: &[u8], start: usize, end: usize, target: Target) -> bool {
+    asset_literal::definition(&data, Span { start: start, end: end }) == Some(target.definition)
+}
+fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool {
+    let by_def = if target.mint {
+        b"CanMintAssetWithDefinition"
+    } else {
+        b"CanBurnAssetWithDefinition"
+    };
+    let literal = b"{\"asset_definition\":\"";
+    let closing = b"\"}";
+    if json.start > json.end
+        || json.end > data.len()
+        || json.end - json.start < 2
+        || !prefix(&data, json.end - 2, json.end, &closing) {
+        return false;
+    }
+    let end = json.end - 2;
+    if equal(&data, name, &by_def) {
+        return prefix(&data, json.start, end, &literal)
+            && asset(&data, json.start + literal.len(), end, target);
+    }
+    if target.mint {
+        let exact = b"CanMintAssetToAccount";
+        let first = b"{\"account\":\"";
+        let middle = b"\",\"asset_definition\":\"";
+        if !equal(&data, name, &exact) || !prefix(&data, json.start, end, &first) {
+            return false;
+        }
+        let start = json.start + first.len();
+        let at = delimiter(&data, start, end, 34);
+        return prefix(&data, at, end, &middle)
+            && account(&data, start, at, target)
+            && asset(&data, at + middle.len(), end, target);
+    }
+    let exact = b"CanBurnAsset";
+    let first = b"{\"asset\":\"";
+    if !equal(&data, name, &exact) || !prefix(&data, json.start, end, &first) {
+        return false;
+    }
+    let start = json.start + first.len();
+    let hash = delimiter(&data, start, end, 35);
+    hash < end && asset(&data, start, hash, target) && account(&data, hash + 1, end, target)
+}
+pub fn matches(data: &[u8], token: Span, target: Target) -> bool {
+    let mut r = compact_record::reader(&data, token);
+    let raw_name = compact_record::field(&data, &mut r);
+    let raw_payload = compact_record::field(&data, &mut r);
+    if !compact_record::done(&r) {
+        return false;
+    }
+    let name = match string_at(&data, raw_name) {
+        Some(v) => v,
+        None => {
+            return false;
+        }
+    };
+    let mut j = compact_record::reader(&data, raw_payload);
+    let inner = compact_record::field(&data, &mut j);
+    if !compact_record::done(&j) {
+        return false;
+    }
+    let json = match string_at(&data, inner) {
+        Some(v) => v,
+        None => {
+            return false;
+        }
+    };
+    payload_matches(&data, name, json, target)
+}
+pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool {
+    let mut r = compact_record::reader(&data, permissions);
+    let count = compact_record::count(&data, &mut r);
+    if !r.ok || count > r.end - r.at {
+        return false;
+    }
+    let mut i: usize = 0;
+    let mut found = false;
+    while i < count
+        decreases count - i
+    {
+        let p = compact_record::field(&data, &mut r);
+        if !r.ok {
+            return false;
+        }
+        if !found {
+            found = matches(&data, p, target);
+        }
+        i += 1;
+    }
+    found && compact_record::done(&r)
+}
+
+#[test]
+fn rejects_empty_set_and_trailing_set_bytes() {
+    let empty = b"\x00\x00\x00\x00\x00\x00\x00\x00";
+    let target = Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 };
+    let absent = contains(&empty, Span { start: 0, end: 8 }, target);
+    let malformed = contains(&empty, Span { start: 0, end: 9 }, target);
+    assert !absent && !malformed;
+}
