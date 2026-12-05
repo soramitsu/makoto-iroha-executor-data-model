@@ -51,7 +51,7 @@ fn compare(mode:u8) -> bool uses io {
     let mut holder=[0u8;32];fill(&mut holder,0,32);
     let mut id=[0u8;16];fill(&mut id,0,16);
     let expected=byte()==1;
-    let wanted=Target{mint:mint,definition:id,holder:holder,chain:chain};
+    let wanted=Target{mint:mint,transfer:false,definition:id,holder:holder,chain:chain};
     let s=Span{start:0,end:bytes};
     let accepted=if mode==1 {supply_permission::matches(&original,s,wanted)} else {supply_permission::contains(&original,s,wanted)};
     accepted==expected

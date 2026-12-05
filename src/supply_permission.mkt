@@ -46,12 +46,24 @@ fn account(data: &[u8], start: usize, end: usize, target: Target) -> bool {
 fn asset(data: &[u8], start: usize, end: usize, target: Target) -> bool {
     asset_literal::definition(&data, Span { start: start, end: end }) == Some(target.definition)
 }
+// `{"asset":"<definition>#<account>"}` of an asset-scoped token named `exact`.
+fn asset_scoped(
+    data: &[u8],
+    name: Span,
+    exact: &[u8],
+    start: usize,
+    end: usize,
+    target: Target,
+) -> bool {
+    let first = b"{\"asset\":\"";
+    if !equal(&data, name, &exact) || !prefix(&data, start, end, &first) {
+        return false;
+    }
+    let from = start + first.len();
+    let hash = delimiter(&data, from, end, 35);
+    hash < end && asset(&data, from, hash, target) && account(&data, hash + 1, end, target)
+}
 fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool {
-    let by_def = if target.mint {
-        b"CanMintAssetWithDefinition"
-    } else {
-        b"CanBurnAssetWithDefinition"
-    };
     let literal = b"{\"asset_definition\":\"";
     let closing = b"\"}";
     if json.start > json.end
@@ -61,9 +73,23 @@ fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool 
         return false;
     }
     let end = json.end - 2;
+    let wide = prefix(&data, json.start, end, &literal)
+        && asset(&data, json.start + literal.len(), end, target);
+    if target.transfer {
+        let by_def = b"CanTransferAssetWithDefinition";
+        if equal(&data, name, &by_def) {
+            return wide;
+        }
+        let exact = b"CanTransferAsset";
+        return asset_scoped(&data, name, &exact, json.start, end, target);
+    }
+    let by_def = if target.mint {
+        b"CanMintAssetWithDefinition"
+    } else {
+        b"CanBurnAssetWithDefinition"
+    };
     if equal(&data, name, &by_def) {
-        return prefix(&data, json.start, end, &literal)
-            && asset(&data, json.start + literal.len(), end, target);
+        return wide;
     }
     if target.mint {
         let exact = b"CanMintAssetToAccount";
@@ -79,13 +105,7 @@ fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool 
             && asset(&data, at + middle.len(), end, target);
     }
     let exact = b"CanBurnAsset";
-    let first = b"{\"asset\":\"";
-    if !equal(&data, name, &exact) || !prefix(&data, json.start, end, &first) {
-        return false;
-    }
-    let start = json.start + first.len();
-    let hash = delimiter(&data, start, end, 35);
-    hash < end && asset(&data, start, hash, target) && account(&data, hash + 1, end, target)
+    asset_scoped(&data, name, &exact, json.start, end, target)
 }
 pub fn matches(data: &[u8], token: Span, target: Target) -> bool {
     let mut r = compact_record::reader(&data, token);
@@ -139,7 +159,13 @@ pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool {
 #[test]
 fn rejects_empty_set_and_trailing_set_bytes() {
     let empty = b"\x00\x00\x00\x00\x00\x00\x00\x00";
-    let target = Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 };
+    let target = Target {
+        mint: true,
+        transfer: false,
+        definition: [0u8; 16],
+        holder: [0u8; 32],
+        chain: 753,
+    };
     let absent = contains(&empty, Span { start: 0, end: 8 }, target);
     let malformed = contains(&empty, Span { start: 0, end: 9 }, target);
     assert !absent && !malformed;

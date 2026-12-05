@@ -1,15 +1,19 @@
 use payload::Span;
 
 /// An ordinary Global quantity operation at an independently selected I105 address discriminator.
+/// A transfer target names the source holder and ignores `mint`.
 #[derive(Copy)]
 pub struct Target {
     pub mint: bool,
+    pub transfer: bool,
     pub definition: [u8; 16],
     pub holder: [u8; 32],
     pub chain: u32,
 }
 
-/// Check a canonical compact Permission for a matching definition-wide or exact holder grant.
+/// Check a canonical compact Permission for a matching definition-wide or exact holder grant:
+/// CanMintAssetWithDefinition or CanMintAssetToAccount, CanBurnAssetWithDefinition or CanBurnAsset,
+/// CanTransferAssetWithDefinition or CanTransferAsset.
 pub fn matches(data: &[u8], token: Span, target: Target) -> bool;
 /// Search an entire bare compact Permissions set, bounded by its original byte length.
 pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool;
