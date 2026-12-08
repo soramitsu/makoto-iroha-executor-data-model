@@ -1,6 +1,6 @@
 # iroha_executor_data_model
 
-A Makoto library for the ordinary Global asset supply permissions defined by Iroha's initial executor. The package reads compact Norito Permission values and Permissions sets. An independently authenticated set or role can authorize an operation within the decoded grant's scope.
+A Makoto library for the ordinary Global quantity permissions defined by Iroha's initial executor. The package reads compact Norito Permission values and Permissions sets. An independently authenticated set or role can authorize an operation within the decoded grant's scope.
 
 | Rust permission | Makoto comparison |
 | --- | --- |
@@ -8,6 +8,8 @@ A Makoto library for the ordinary Global asset supply permissions defined by Iro
 | CanMintAssetToAccount | Mint the selected definition to the selected account |
 | CanBurnAssetWithDefinition | Burn the selected definition |
 | CanBurnAsset | Burn the selected Global asset holding |
+| CanTransferAssetWithDefinition | Transfer from any holder of the selected definition |
+| CanTransferAsset | Transfer from the selected Global asset holding |
 
 Supply a 16-byte asset definition ID, the holder's raw 32-byte Ed25519 key and the deployment's I105 address discriminator to `supply_permission::Target`. The exact-holder forms validate the encoded address, checksum and discriminator. Definition-wide grants apply to every holder. The caller authenticates the complete permission set or role and binds it to the transaction signer and predecessor State.
 
@@ -19,6 +21,6 @@ Place this checkout beside the `iroha_data_model` and `norito` libraries and the
 python3 conformance/compare.py --deps /path/to/iroha/target/debug/deps --kamotsu /path/to/kamotsu
 ```
 
-The Rust oracle constructs grants at two address discriminators, including a data-space-specific burn outside the supported Global operation. The comparison also exercises substituted holders, definitions, operations, truncations and single-byte changes.
+The Rust oracle constructs grants at two address discriminators, including a data-space-specific burn and transfer outside the supported Global operation. The comparison also exercises substituted holders, definitions, operations, truncations and single-byte changes.
 
 Apache License 2.0.

@@ -1,3 +1,4 @@
+use asset_amount_isi::Kind;
 use payload::Layout;
 
 fn prefix(data: &[u8], at: usize, end: usize, lit: &[u8]) -> bool {
@@ -47,7 +48,7 @@ fn asset(data: &[u8], start: usize, end: usize, target: Target) -> bool {
     asset_literal::definition(&data, Span { start: start, end: end }) == Some(target.definition)
 }
 fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool {
-    let by_def = if target.mint {
+    let by_def = if target.kind == Kind::Mint {
         b"CanMintAssetWithDefinition"
     } else {
         b"CanBurnAssetWithDefinition"
@@ -65,7 +66,7 @@ fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool 
         return prefix(&data, json.start, end, &literal)
             && asset(&data, json.start + literal.len(), end, target);
     }
-    if target.mint {
+    if target.kind == Kind::Mint {
         let exact = b"CanMintAssetToAccount";
         let first = b"{\"account\":\"";
         let middle = b"\",\"asset_definition\":\"";
@@ -87,31 +88,100 @@ fn payload_matches(data: &[u8], name: Span, json: Span, target: Target) -> bool 
     let hash = delimiter(&data, start, end, 35);
     hash < end && asset(&data, start, hash, target) && account(&data, hash + 1, end, target)
 }
-pub fn matches(data: &[u8], token: Span, target: Target) -> bool {
+#[derive(Copy)]
+struct Fields {
+    name: Span,
+    json: Span,
+}
+fn unpack(data: &[u8], token: Span) -> Option<Fields> {
     let mut r = compact_record::reader(&data, token);
     let raw_name = compact_record::field(&data, &mut r);
     let raw_payload = compact_record::field(&data, &mut r);
     if !compact_record::done(&r) {
-        return false;
+        return None;
     }
     let name = match string_at(&data, raw_name) {
         Some(v) => v,
         None => {
-            return false;
+            return None;
         }
     };
     let mut j = compact_record::reader(&data, raw_payload);
     let inner = compact_record::field(&data, &mut j);
     if !compact_record::done(&j) {
-        return false;
+        return None;
     }
     let json = match string_at(&data, inner) {
         Some(v) => v,
         None => {
-            return false;
+            return None;
         }
     };
-    payload_matches(&data, name, json, target)
+    Some(Fields { name: name, json: json })
+}
+pub fn matches(data: &[u8], token: Span, target: Target) -> bool {
+    if target.kind == Kind::Transfer {
+        return match transfer_scope(&data, token, target.chain) {
+            Some(scope) => permits_transfer(scope, target.definition, target.holder),
+            None => false,
+        };
+    }
+    match unpack(&data, token) {
+        Some(f) => payload_matches(&data, f.name, f.json, target),
+        None => false,
+    }
+}
+pub fn transfer_scope(data: &[u8], token: Span, chain: u32) -> Option<TransferScope> {
+    let fields = match unpack(&data, token) {
+        Some(v) => v,
+        None => {
+            return None;
+        }
+    };
+    let json = fields.json;
+    let closing = b"\"}";
+    if json.end < json.start
+        || json.end - json.start < closing.len()
+        || !prefix(&data, json.end - closing.len(), json.end, &closing) {
+        return None;
+    }
+    let end = json.end - closing.len();
+    let wide = b"CanTransferAssetWithDefinition";
+    let exact = b"CanTransferAsset";
+    let def_key = b"{\"asset_definition\":\"";
+    let asset_key = b"{\"asset\":\"";
+    let mut start = json.start;
+    let mut stop = end;
+    let mut holder = [0u8; 32];
+    let mut exact_holder = false;
+    if equal(&data, fields.name, &wide) && prefix(&data, start, end, &def_key) {
+        start += def_key.len();
+    } else if equal(&data, fields.name, &exact) && prefix(&data, start, end, &asset_key) {
+        if chain > 65535 {
+            return None;
+        }
+        start += asset_key.len();
+        stop = delimiter(&data, start, end, 35);
+        if stop >= end {
+            return None;
+        }
+        holder = match i105_account::ed25519_key(&data, stop + 1, end, chain as u16) {
+            Some(key) => key,
+            None => {
+                return None;
+            }
+        };
+        exact_holder = true;
+    } else {
+        return None;
+    }
+    match asset_literal::definition(&data, Span { start: start, end: stop }) {
+        Some(id) => Some(TransferScope { definition: id, exact: exact_holder, holder: holder }),
+        None => None,
+    }
+}
+pub fn permits_transfer(scope: TransferScope, definition: [u8; 16], holder: [u8; 32]) -> bool {
+    scope.definition == definition && (!scope.exact || scope.holder == holder)
 }
 pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool {
     let mut r = compact_record::reader(&data, permissions);
@@ -139,7 +209,7 @@ pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool {
 #[test]
 fn rejects_empty_set_and_trailing_set_bytes() {
     let empty = b"\x00\x00\x00\x00\x00\x00\x00\x00";
-    let target = Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 };
+    let target = Target { kind: Kind::Mint, definition: [0u8; 16], holder: [0u8; 32], chain: 753 };
     let absent = contains(&empty, Span { start: 0, end: 8 }, target);
     let malformed = contains(&empty, Span { start: 0, end: 9 }, target);
     assert !absent && !malformed;

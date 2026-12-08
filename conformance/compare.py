@@ -56,13 +56,15 @@ def main():
             op, chain, holder, definition, token, group = line.split()
             op, chain = int(op), int(chain)
             holder, definition, token, group = map(bytes.fromhex,(holder, definition, token, group))
-            exact = b"ToAccount" in token or (b"CanBurnAsset" in token and b"WithDefinition" not in token)
+            exact = b"WithDefinition" not in token
             for mode,wire in enumerate((token,group), start=1):
-                def case(blob, mint=op==1, account=holder, asset=definition, net=chain, expected=False):
-                    cases.append(bytes([mode])+len(blob).to_bytes(2,"little")+blob+bytes([mint])
+                def case(blob, kind=op, account=holder, asset=definition, net=chain, expected=False):
+                    cases.append(bytes([mode])+len(blob).to_bytes(2,"little")+blob+bytes([kind])
                                  +net.to_bytes(4,"little")+account+asset+bytes([expected]))
                 case(wire, expected=op!=0)
-                case(wire, mint=op!=1)
+                for other in (1, 2, 3):
+                    if other != op:
+                        case(wire, kind=other)
                 case(wire, asset=bytes(16))
                 case(wire,account=bytes(32),expected=not exact and op!=0)
                 case(wire,net=65536,expected=not exact and op!=0)
@@ -79,7 +81,7 @@ def main():
         (root/"src/main.mkt").write_bytes((HERE/"driver.mkt").read_bytes())
         lib=HERE.parent
         manifest='[package]\nname="grants"\nversion="0.1.0"\nedition="2027"\n[toolchain]\nmakoto="0.1.0"\n[capabilities]\nio=true\n[dependencies]\n'
-        for name,path in (("iroha_executor_data_model",lib),("norito",lib.parent/"norito")):
+        for name,path in (("iroha_executor_data_model",lib),("norito",lib.parent/"norito"),("iroha_data_model",lib.parent/"iroha_data_model")):
             manifest+=f'{name}={{path={json.dumps(os.path.relpath(path,root))}}}\n'
         (root/"Kamotsu.toml").write_text(manifest)
         subprocess.run([args.kamotsu,"--package",root,"build"],check=True)

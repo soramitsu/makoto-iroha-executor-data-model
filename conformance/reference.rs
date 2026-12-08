@@ -7,6 +7,7 @@ use iroha_data_model::{
 };
 use iroha_executor_data_model::permission::asset::{
     CanBurnAsset, CanBurnAssetWithDefinition, CanMintAssetToAccount, CanMintAssetWithDefinition,
+    CanTransferAsset, CanTransferAssetWithDefinition,
 };
 use norito::core::WireLayout;
 
@@ -50,8 +51,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 .into(),
             ),
-            (2, CanBurnAsset { asset: global }.into()),
-            (0, CanBurnAsset { asset: local }.into()),
+            (
+                2,
+                CanBurnAsset {
+                    asset: global.clone(),
+                }
+                .into(),
+            ),
+            (3, CanTransferAsset { asset: global }.into()),
+            (
+                3,
+                CanTransferAssetWithDefinition {
+                    asset_definition: asset.clone(),
+                }
+                .into(),
+            ),
+            (
+                0,
+                CanTransferAsset {
+                    asset: local.clone(),
+                }
+                .into(),
+            ),
+            (
+                0,
+                CanBurnAsset {
+                    asset: local.clone(),
+                }
+                .into(),
+            ),
         ];
         for (mode, p) in &rows {
             let wire = norito::codec::encode_bare_with_layout(p, WireLayout::Compact)?;

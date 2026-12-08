@@ -3,7 +3,7 @@ use payload::Span;
 /// An ordinary Global quantity operation at an independently selected I105 address discriminator.
 #[derive(Copy)]
 pub struct Target {
-    pub mint: bool,
+    pub kind: asset_amount_isi::Kind,
     pub definition: [u8; 16],
     pub holder: [u8; 32],
     pub chain: u32,
@@ -13,3 +13,16 @@ pub struct Target {
 pub fn matches(data: &[u8], token: Span, target: Target) -> bool;
 /// Search an entire bare compact Permissions set, bounded by its original byte length.
 pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool;
+
+/// The signed compact CanTransferAsset token names one Global holding. CanTransferAssetWithDefinition
+/// names all holders of one asset definition. Exact addresses bind the governed chain discriminator.
+#[derive(Copy)]
+pub struct TransferScope {
+    pub definition: [u8; 16],
+    pub exact: bool,
+    pub holder: [u8; 32],
+}
+pub fn transfer_scope(data: &[u8], token: Span, chain: u32) -> Option<TransferScope>;
+/// A transfer grant always binds the definition. Exact grants also bind the source holder.
+pub fn permits_transfer(scope: TransferScope, definition: [u8; 16], holder: [u8; 32]) -> bool
+    ensures result == (scope.definition == definition && (!scope.exact || scope.holder == holder));
