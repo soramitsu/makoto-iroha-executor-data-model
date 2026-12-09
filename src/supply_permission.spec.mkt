@@ -1,3 +1,4 @@
+use asset_amount_isi::Kind;
 use payload::Span;
 
 /// An ordinary Global quantity operation at an independently selected I105 address discriminator.
@@ -14,15 +15,34 @@ pub fn matches(data: &[u8], token: Span, target: Target) -> bool;
 /// Search an entire bare compact Permissions set, bounded by its original byte length.
 pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool;
 
-/// The signed compact CanTransferAsset token names one Global holding. CanTransferAssetWithDefinition
-/// names all holders of one asset definition. Exact addresses bind the governed chain discriminator.
+/// A quantity grant binds its operation and definition. An exact mint names
+/// the recipient. An exact transfer or burn names the source holding.
 #[derive(Copy)]
-pub struct TransferScope {
+pub struct Scope {
+    pub kind: asset_amount_isi::Kind,
     pub definition: [u8; 16],
     pub exact: bool,
     pub holder: [u8; 32],
 }
-pub fn transfer_scope(data: &[u8], token: Span, chain: u32) -> Option<TransferScope>;
-/// A transfer grant always binds the definition. Exact grants also bind the source holder.
-pub fn permits_transfer(scope: TransferScope, definition: [u8; 16], holder: [u8; 32]) -> bool
-    ensures result == (scope.definition == definition && (!scope.exact || scope.holder == holder));
+/// Decode the exact compact permission, including the governed I105 discriminator.
+pub fn scope(data: &[u8], token: Span, chain: u32) -> Option<Scope>;
+/// Select the definition original needed to establish delegation authority.
+/// This is an inventory hint only. A transfer from one specific holding needs
+/// no definition owner. Execution must still decode the entire governed scope.
+pub fn owner_definition(data: &[u8], token: Span) -> Option<[u8; 16]>;
+pub fn permits(scope: Scope, target: Target) -> bool
+    ensures result
+        == (scope.kind == target.kind
+            && scope.definition == target.definition
+            && (!scope.exact || scope.holder == target.holder));
+/// An exact mint recipient gains no issuance rights by being named. A holder
+/// may delegate transfers and burns of their own holding. The definition owner
+/// can delegate every mint and burn, and definition-wide transfers. Independently,
+/// the Initial executor accepts a signer holding the identical delegable token.
+pub fn issuer(scope: Scope, signer: [u8; 32], owns_definition: bool) -> bool
+    ensures scope.kind == Kind::Mint ==> result == owns_definition
+    ensures scope.kind == Kind::Burn
+        ==> result == (owns_definition || (scope.exact && scope.holder == signer))
+    ensures scope.kind == Kind::Transfer && !scope.exact ==> result == owns_definition
+    ensures scope.kind == Kind::Transfer && scope.exact
+        ==> result == ((scope.exact && scope.holder == signer));
