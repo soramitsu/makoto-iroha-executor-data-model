@@ -1,3 +1,3 @@
--- @goal supply_permission::permits#s20.postcondition.1 sha256:edc4b3d88b873308d77dadc8d434c6fce10b97f873fe2a369ba7fd97d54cfd4f
+-- @goal supply_permission::permits#s20.postcondition.1 sha256:e101363205dc9a4b413f4be113000587c4ac010cbce7a6d91e34604e449829a1
 intros
 first | rfl | grind
