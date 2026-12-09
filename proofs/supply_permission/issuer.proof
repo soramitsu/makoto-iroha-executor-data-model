@@ -1,47 +1,47 @@
--- @goal supply_permission::issuer#s4.postcondition.1 sha256:34ca3638137b99b31d39eb40b2fcc2eed92f06d4fc642c8e65adad568cc0cd43
+-- @goal supply_permission::issuer#s4.postcondition.1 sha256:0df062261f9e6f6d026fea7fbf6817d11bb90428bb2c5010ed964fc75c06c4d4
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s4.postcondition.2 sha256:891180a776908c137945e693170ac24b4c147e5a91852d17b0472c1084b460ee
+-- @goal supply_permission::issuer#s4.postcondition.2 sha256:1348e8cc41bd7f77fa6344a385088076e99acd26bd2760f644516392a34fb796
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s4.postcondition.3 sha256:be0471f9f37f4fd7c76d4907061a68f4a6c0f977fddd0c022d42f9bed72b5890
+-- @goal supply_permission::issuer#s4.postcondition.3 sha256:8d02eb6564c2c268367dc55d506e2964088b35d73e3398ee70050d54cb77db76
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s4.postcondition.4 sha256:6d27eb906f457d56847cfc4c1b49b35f2320f6ef0418016cd33386912320a71f
+-- @goal supply_permission::issuer#s4.postcondition.4 sha256:69640296e8ec8654cc3cc00e8fba061f0858a5a995da359ecc593f9648c25137
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s18.postcondition.1 sha256:34fb3cc71e12481a6051e3d4524496e3ef8e05fd753db5e57f4ff9dadfc07b36
+-- @goal supply_permission::issuer#s18.postcondition.1 sha256:55028d90277382b0383eead3aa87bde27c73c2983208c1b1f60705352af66ce7
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s18.postcondition.2 sha256:6649013f91ec21ebf71307143157b9ebe1505a703b66f1048a0d729ec321a796
+-- @goal supply_permission::issuer#s18.postcondition.2 sha256:5971d0074f9975a0744011c04ea541be8ad549721cdcd5481fe9356a073cc411
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s18.postcondition.3 sha256:2b4139ecbf09fe9973c07988403eac98843a2def03c968ee5d4786c6e7a67fad
+-- @goal supply_permission::issuer#s18.postcondition.3 sha256:99529d58f3fff9704ec0bb5708b9c1dfc8dc103b8a18c4e2a2bbd89ac9818e88
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s18.postcondition.4 sha256:a9d6424523df845b6db00707ac8f0677e6db1d2f70d7a793905c58ddae8473fe
+-- @goal supply_permission::issuer#s18.postcondition.4 sha256:a9f2ef87bab366cbebb007b41192389a4d1c73fed55c54c3ff0490402e7478d5
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s24.postcondition.1 sha256:e3e0a5891c088318525c8c16696f627941af148adac68bd46bd3baa1bf5a8331
+-- @goal supply_permission::issuer#s24.postcondition.1 sha256:1f428e05a2fde6f19d2051fbadb379f6b24794c33268ffa471bb8d3e1daf2b09
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s24.postcondition.2 sha256:0934c51e21645551696330deb6f82bf678cf6c2dad28a5c525a4abd09bad209a
+-- @goal supply_permission::issuer#s24.postcondition.2 sha256:343984e09490d00b2d2c592ed23c533717652dca421f9dfd4eb111ae99bd236b
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s24.postcondition.3 sha256:5dcdbb3844377c245a4b9953835b0869d74d76de2e99aa853eb1085cc7185a5e
+-- @goal supply_permission::issuer#s24.postcondition.3 sha256:76f342e32d342f18602d7d98dd2b76ea14c854db207ead9926253c5ccff8274d
 intros
 first | rfl | grind
 
--- @goal supply_permission::issuer#s24.postcondition.4 sha256:704301605a67f377c442ba097b6ac67f6ba703d28ea3bd954523adde9622062c
+-- @goal supply_permission::issuer#s24.postcondition.4 sha256:bd38cda104a105d4a71b6b04e71e72ea218b2bfa06951ba46f4551feed3fad10
 intros
 first | rfl | grind
