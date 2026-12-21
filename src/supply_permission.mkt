@@ -155,6 +155,31 @@ pub fn owner_definition(data: &[u8], token: Span) -> Option<[u8; 16]> {
     }
 }
 
+pub fn current_scope(data: &[u8], token: Span, chain: u16) -> Option<CurrentScope> {
+    let raw = match literal(&data, token) {
+        Some(v) => v,
+        None => {
+            return None;
+        }
+    };
+    let mut holder = [0u8; 50];
+    if raw.exact {
+        let s = raw.account;
+        holder = match i105_account::commitment(&data, s.start, s.end, chain) {
+            Some(v) => v,
+            None => {
+                return None;
+            }
+        };
+    }
+    Some(CurrentScope {
+        exact: raw.exact,
+        kind: raw.kind,
+        definition: raw.definition,
+        holder: holder,
+    })
+}
+
 pub fn scope(data: &[u8], token: Span, chain: u32) -> Option<Scope> {
     let raw = match literal(&data, token) {
         Some(v) => v,
@@ -231,4 +256,32 @@ fn rejects_empty_set_and_trailing_set_bytes() {
     let absent = contains(&empty, Span { start: 0, end: 8 }, target);
     let malformed = contains(&empty, Span { start: 0, end: 9 }, target);
     assert !absent && !malformed;
+}
+
+// Rust ledger-cross-owners H5, CanBurnAsset scoped to B.
+#[test]
+fn current_scope_preserves_the_holder_commitment_and_checks_the_chain() {
+    let owner = b"E\x08\xa0z\xa9Ap\x7f>\xb2\xdb\x94\xc8\x89z\x80\xb2\xc1\x19tv\xb6\xde!:\xc2s\xdf}\x86\xc4\xff";
+    let token = b"\x0d\x0cCanBurnAsset\x98\x01\x96\x01\x94\x01{\x22asset\x22:\x224duzSgjwqUaRgefhy4TQdnpTCMkF#soraQ\xef\xbd\xb9DmrjSw5\xef\xbe\x98\xe3\x83\xb1\xef\xbe\x82a\xef\xbe\x91\xef\xbd\xb4\xef\xbe\x83\xef\xbe\x82\xef\xbe\x9c\xef\xbe\x82ZAzhZR\xef\xbe\x8dw\xef\xbd\xa63\xef\xbe\x816q\xef\xbe\x9bpu\xef\xbe\x82hPUjV81mKVGJ\xef\xbe\x80n44\xef\xbe\x8eDr\xef\xbd\xb8\xef\xbd\xb32WXTYB7E\x22}";
+    let definition = b"\x05\x05\x05\x05\x05\x05@\x05\x80\x05\x05\x05\x05\x05\x05\x05";
+    let range = Span { start: 0, end: token.len() };
+    let id = account_commitment::single_id(0, &owner, 0, 32);
+    let parsed = current_scope(&token, range, 753);
+    let wrong = current_scope(&token, range, 369);
+    let legacy = scope(&token, range, 753);
+    let mut altered = token;
+    altered[token.len() - 3] = 65;
+    let invalid = current_scope(&altered, range, 753);
+    assert id != None && wrong == None && legacy == None && invalid == None;
+    match parsed {
+        Some(v) => {
+            assert v.kind == Kind::Burn
+                && v.definition == definition
+                && v.exact
+                && Some(v.holder) == id;
+        }
+        None => {
+            assert false;
+        }
+    }
 }

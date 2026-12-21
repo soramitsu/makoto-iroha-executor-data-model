@@ -24,6 +24,7 @@ pub struct Scope {
     pub exact: bool,
     pub holder: [u8; 32],
 }
+/// Historical I105 encoding with the public key embedded in the address.
 /// Decode the exact compact permission, including the governed I105 discriminator.
 pub fn scope(data: &[u8], token: Span, chain: u32) -> Option<Scope>;
 /// Select the definition original needed to establish delegation authority.
@@ -46,3 +47,20 @@ pub fn issuer(scope: Scope, signer: [u8; 32], owns_definition: bool) -> bool
     ensures scope.kind == Kind::Transfer && !scope.exact ==> result == owns_definition
     ensures scope.kind == Kind::Transfer && scope.exact
         ==> result == ((scope.exact && scope.holder == signer));
+
+/// Current AccountId commitment profile, specs/account_id_commitment.md
+/// §§2.3–2.4 and ledger-cross-owners-movement-foreign H4–H6. The
+/// address commits to the holder without carrying its controller key.
+/// A permission scoped to the whole definition omits the holder.
+/// Never replace an undecodable exact holder with a definition-wide grant.
+#[derive(Copy)]
+pub struct CurrentScope {
+    pub kind: asset_amount_isi::Kind,
+    pub definition: [u8; 16],
+    pub exact: bool,
+    pub holder: [u8; 50],
+}
+
+/// Require canonical permission fields and the independently selected
+/// chain discriminator. An exact holding may name another account.
+pub fn current_scope(data: &[u8], token: Span, chain: u16) -> Option<CurrentScope>;
