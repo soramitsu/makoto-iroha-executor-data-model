@@ -10,6 +10,16 @@ pub struct Target {
 }
 
 /// Check a canonical compact Permission for a matching definition-wide or exact holder grant.
-pub fn matches(data: &[u8], token: Span, target: Target) -> bool;
+pub fn matches(data: &[u8], token: Span, target: Target) -> bool
+    ensures result ==> token.start <= token.end && token.end <= data.len();
 /// Search an entire bare compact Permissions set, bounded by its original byte length.
-pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool;
+pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool
+    ensures result ==> permissions.start <= permissions.end && permissions.end <= data.len();
+
+// The former in-module test rejects_empty_set_and_trailing_set_bytes, as
+// examples the checker evaluates: an empty set and a span past its end.
+example contains([0u8; 8], Span { start: 0, end: 8 }, Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 }) == false;
+example contains([0u8; 8], Span { start: 0, end: 9 }, Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 }) == false;
+example contains([0u8; 8], Span { start: 0, end: 9 }, Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 }) != true;
+example matches([0u8; 4], Span { start: 0, end: 5 }, Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 }) == false;
+example matches([0u8; 4], Span { start: 0, end: 5 }, Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 }) != true;

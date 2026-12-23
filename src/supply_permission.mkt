@@ -1,6 +1,8 @@
 use payload::Layout;
 
-fn prefix(data: &[u8], at: usize, end: usize, lit: &[u8]) -> bool {
+fn prefix(data: &[u8], at: usize, end: usize, lit: &[u8]) -> bool
+    ensures result ==> at <= end && end <= data.len() && lit.len() <= end - at
+{
     if at > end || end > data.len() || lit.len() > end - at {
         return false;
     }
@@ -25,9 +27,12 @@ fn string_at(data: &[u8], s: Span) -> Option<Span> {
         None => None,
     }
 }
-fn delimiter(data: &[u8], start: usize, end: usize, byte: u8) -> usize {
+fn delimiter(data: &[u8], start: usize, end: usize, byte: u8) -> usize
+    requires end <= data.len()
+{
     let mut i = start;
     while i < end
+        invariant end <= data.len()
         decreases end - i
     {
         if data[i] == byte {
@@ -136,11 +141,3 @@ pub fn contains(data: &[u8], permissions: Span, target: Target) -> bool {
     found && compact_record::done(&r)
 }
 
-#[test]
-fn rejects_empty_set_and_trailing_set_bytes() {
-    let empty = b"\x00\x00\x00\x00\x00\x00\x00\x00";
-    let target = Target { mint: true, definition: [0u8; 16], holder: [0u8; 32], chain: 753 };
-    let absent = contains(&empty, Span { start: 0, end: 8 }, target);
-    let malformed = contains(&empty, Span { start: 0, end: 9 }, target);
-    assert !absent && !malformed;
-}
